@@ -144,10 +144,10 @@ export default function EmployeesPage() {
       setUploadError("");
       const excelRows = await parseExcelFile(file);
 
-      const newEmployees: Employee[] = excelRows.map((row) => {
+      const uploadedEmployees: Employee[] = [];
+      for (const row of excelRows) {
         const employeeData = mapExcelRowToEmployee(row);
-        return {
-          id: Date.now().toString() + Math.random(),
+        const newEmployeeData = {
           matricule: employeeData.matricule || "",
           fullName: employeeData.fullName || "",
           firstName: employeeData.firstName,
@@ -169,9 +169,12 @@ export default function EmployeesPage() {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-      });
 
-      setEmployees([...employees, ...newEmployees]);
+        const employeeId = await employeeService.create(newEmployeeData);
+        uploadedEmployees.push({ ...newEmployeeData, id: employeeId } as Employee);
+      }
+
+      setEmployees([...uploadedEmployees, ...employees]);
       setShowUploadModal(false);
     } catch (error) {
       setUploadError(
