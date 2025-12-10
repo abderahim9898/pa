@@ -13,9 +13,7 @@ import { toast } from "sonner";
 
 export default function AttendancePage() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  const [selectedDate, setSelectedDate] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -162,7 +160,9 @@ export default function AttendancePage() {
     }
   };
 
-  const filteredRecords = records.filter((record) => record.date === selectedDate);
+  const filteredRecords = selectedDate
+    ? records.filter((record) => record.date === selectedDate)
+    : records;
 
   const downloadTemplate = async () => {
     try {
