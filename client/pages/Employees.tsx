@@ -492,11 +492,18 @@ function EmployeeModal({
               <input
                 type="text"
                 value={formData.cinNumber}
-                onChange={(e) =>
-                  setFormData({ ...formData, cinNumber: e.target.value })
-                }
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                onChange={handleCinChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
+                  cinMatch
+                    ? "border-success/50 focus:ring-success"
+                    : "border-gray-300 focus:ring-primary"
+                }`}
               />
+              {cinMatch && (
+                <p className="text-sm text-success mt-1">
+                  ✓ Existing employee found: {cinMatch.fullName} ({cinMatch.matricule})
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-900 mb-2">
