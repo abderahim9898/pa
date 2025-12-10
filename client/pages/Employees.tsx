@@ -94,9 +94,14 @@ export default function EmployeesPage() {
     setShowModal(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this employee?")) {
-      setEmployees(employees.filter((emp) => emp.id !== id));
+      try {
+        await employeeService.delete(id);
+        setEmployees(employees.filter((emp) => emp.id !== id));
+      } catch (error) {
+        console.error("Error deleting employee:", error);
+      }
     }
   };
 
