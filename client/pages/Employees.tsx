@@ -280,6 +280,7 @@ export default function EmployeesPage() {
         {showModal && (
           <EmployeeModal
             employee={editingEmployee}
+            employees={employees}
             onSave={handleSave}
             onClose={() => setShowModal(false)}
           />
