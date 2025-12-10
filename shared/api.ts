@@ -18,6 +18,12 @@ export interface Employee {
   id: string;
   matricule: string;
   fullName: string;
+  firstName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  cinNumber?: string;
+  cinExpirationDate?: string;
+  address?: string;
   email: string;
   phone?: string;
   department: string;
@@ -67,6 +73,43 @@ export interface PayrollRecord {
   netSalary: number;
   status: "draft" | "approved" | "paid";
   pdfUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Contract record
+ */
+export interface Contract {
+  id: string;
+  employeeId: string;
+  contractType: "CDI" | "CDD" | "Stage" | "Freelance";
+  startDate: string;
+  endDate?: string;
+  salary: number;
+  position: string;
+  department: string;
+  description?: string;
+  status: "active" | "terminated" | "suspended";
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Advance record (Avance)
+ */
+export interface Advance {
+  id: string;
+  employeeId: string;
+  amount: number;
+  requestDate: string;
+  approvalDate?: string;
+  deductionStartDate?: string;
+  deductionEndDate?: string;
+  monthlyDeduction: number;
+  reason?: string;
+  status: "pending" | "approved" | "rejected" | "completed";
+  notes?: string;
   createdAt: string;
   updatedAt: string;
 }

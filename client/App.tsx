@@ -12,6 +12,8 @@ import Attendance from "./pages/Attendance";
 import Payroll from "./pages/Payroll";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import Contracts from "./pages/Contracts";
+import Advances from "./pages/Advances";
 
 const queryClient = new QueryClient();
 
@@ -28,6 +30,8 @@ export const App = () => (
           <Route path="/employees" element={<Employees />} />
           <Route path="/attendance" element={<Attendance />} />
           <Route path="/payroll" element={<Payroll />} />
+          <Route path="/contracts" element={<Contracts />} />
+          <Route path="/advances" element={<Advances />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
