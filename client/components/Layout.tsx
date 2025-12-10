@@ -17,6 +17,8 @@ export default function Layout({ children }: LayoutProps) {
     { icon: Users, label: "Employees", path: "/employees" },
     { icon: Clock, label: "Attendance", path: "/attendance" },
     { icon: FileText, label: "Payroll", path: "/payroll" },
+    { icon: ScrollText, label: "Contracts", path: "/contracts" },
+    { icon: Wallet, label: "Advances", path: "/advances" },
     { icon: BarChart3, label: "Reports", path: "/reports" },
   ];
 
