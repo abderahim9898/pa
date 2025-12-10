@@ -505,9 +505,21 @@ function EmployeeModal({
                 }`}
               />
               {cinMatch && (
-                <p className="text-sm text-success mt-1">
-                  ✓ Existing employee found: {cinMatch.fullName} ({cinMatch.matricule})
-                </p>
+                <div className="mt-2 p-3 bg-success/10 border border-success/20 rounded-lg flex items-center justify-between">
+                  <p className="text-sm text-success font-medium">
+                    ✓ Existing employee found: {cinMatch.fullName} ({cinMatch.matricule})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onEditExisting?.(cinMatch);
+                      onClose();
+                    }}
+                    className="ml-2 px-3 py-1 bg-success text-white text-sm font-medium rounded hover:bg-success/90 transition"
+                  >
+                    Edit
+                  </button>
+                </div>
               )}
             </div>
             <div>
