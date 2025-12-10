@@ -219,7 +219,7 @@ export default function AttendancePage() {
         <div className="bg-white rounded-lg border border-gray-200 p-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <label className="text-sm font-medium text-gray-900">
-              Select Date:
+              Filter by Date (optional):
             </label>
             <input
               type="date"
@@ -227,8 +227,17 @@ export default function AttendancePage() {
               onChange={(e) => setSelectedDate(e.target.value)}
               className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            {selectedDate && (
+              <button
+                onClick={() => setSelectedDate("")}
+                className="text-sm text-primary hover:underline font-medium"
+              >
+                Clear Filter
+              </button>
+            )}
             <span className="text-sm text-gray-600">
               {filteredRecords.length} record(s)
+              {selectedDate ? ` on ${selectedDate}` : " total"}
             </span>
           </div>
         </div>
