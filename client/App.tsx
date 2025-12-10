@@ -12,6 +12,8 @@ import Attendance from "./pages/Attendance";
 import Payroll from "./pages/Payroll";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import Contracts from "./pages/Contracts";
+import Advances from "./pages/Advances";
 
 const queryClient = new QueryClient();
 
