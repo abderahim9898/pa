@@ -107,6 +107,47 @@ export default function EmployeesPage() {
     setShowModal(false);
   };
 
+  const handleExcelUpload = async (file: File) => {
+    try {
+      setUploadError("");
+      const excelRows = await parseExcelFile(file);
+
+      const newEmployees: Employee[] = excelRows.map((row) => {
+        const employeeData = mapExcelRowToEmployee(row);
+        return {
+          id: Date.now().toString() + Math.random(),
+          matricule: employeeData.matricule || "",
+          fullName: employeeData.fullName || "",
+          firstName: employeeData.firstName,
+          lastName: employeeData.lastName,
+          dateOfBirth: employeeData.dateOfBirth,
+          cinNumber: employeeData.cinNumber,
+          cinExpirationDate: employeeData.cinExpirationDate,
+          address: employeeData.address,
+          email: employeeData.email || "",
+          phone: employeeData.phone,
+          department: employeeData.department || "Engineering",
+          contractType: employeeData.contractType || "CDI",
+          monthlySalary: employeeData.monthlySalary || 0,
+          dailySalary: employeeData.dailySalary,
+          startDate: employeeData.startDate || new Date().toISOString().split('T')[0],
+          benefits: employeeData.benefits || [],
+          deductions: employeeData.deductions || [],
+          status: employeeData.status || "active",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      });
+
+      setEmployees([...employees, ...newEmployees]);
+      setShowUploadModal(false);
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "Failed to parse Excel file"
+      );
+    }
+  };
+
   return (
     <Layout>
       <div className="space-y-6">
