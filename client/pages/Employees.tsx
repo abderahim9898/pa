@@ -304,16 +304,33 @@ export default function EmployeesPage() {
 
 function EmployeeModal({
   employee,
+  employees,
   onSave,
   onClose,
 }: {
   employee: Employee | null;
+  employees: Employee[];
   onSave: (data: any) => void;
   onClose: () => void;
 }) {
+  const getNextMatricule = (): string => {
+    if (employee) return employee.matricule;
+
+    const matricules = employees
+      .map((emp) => {
+        const num = parseInt(emp.matricule.replace(/\D/g, ""), 10);
+        return isNaN(num) ? 0 : num;
+      })
+      .filter((num) => num > 0);
+
+    const maxNum = matricules.length > 0 ? Math.max(...matricules) : 0;
+    const nextNum = maxNum + 1;
+    return `EMP${String(nextNum).padStart(3, "0")}`;
+  };
+
   const [formData, setFormData] = useState(
     employee || {
-      matricule: "",
+      matricule: getNextMatricule(),
       fullName: "",
       firstName: "",
       lastName: "",
