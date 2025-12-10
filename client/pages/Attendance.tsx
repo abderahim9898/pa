@@ -1,47 +1,40 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Upload, Download, Calendar, Clock, Users } from "lucide-react";
+import { Upload, Download, Calendar, Clock, Users, Trash2 } from "lucide-react";
 import { AttendanceRecord } from "@shared/api";
 import { generateAttendanceTemplate, parseAttendanceExcel } from "@/lib/excelGenerator";
+import {
+  getAttendanceRecordsFromFirebase,
+  addMultipleAttendanceRecordsToFirebase,
+  deleteAttendanceRecordFromFirebase,
+} from "@/lib/firebaseAttendance";
 import { toast } from "sonner";
 
-// Mock attendance data
-const MOCK_ATTENDANCE: AttendanceRecord[] = [
-  {
-    id: "1",
-    employeeId: "1",
-    date: "2024-01-15",
-    entryTime: "08:30",
-    exitTime: "17:00",
-    breaks: 60,
-    totalHours: 8.5,
-    overtime: 0.5,
-    status: "present",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: "2",
-    employeeId: "2",
-    date: "2024-01-15",
-    entryTime: "09:00",
-    exitTime: "17:30",
-    breaks: 60,
-    totalHours: 8,
-    overtime: 0,
-    status: "late",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
-
 export default function AttendancePage() {
-  const [records, setRecords] = useState<AttendanceRecord[]>(MOCK_ATTENDANCE);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split("T")[0]
   );
   const [uploadError, setUploadError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadAttendanceRecords();
+  }, []);
+
+  const loadAttendanceRecords = async () => {
+    try {
+      setIsLoading(true);
+      const firebaseRecords = await getAttendanceRecordsFromFirebase();
+      setRecords(firebaseRecords);
+    } catch (error: any) {
+      console.log("Using empty data (Firebase may not be configured)");
+      setRecords([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -49,11 +42,11 @@ export default function AttendancePage() {
 
     try {
       setUploadError("");
-      const newRecords: AttendanceRecord[] = [];
+      const newRecords: Omit<AttendanceRecord, "id" | "createdAt" | "updatedAt">[] = [];
 
       if (file.name.endsWith(".csv")) {
         const reader = new FileReader();
-        reader.onload = (event) => {
+        reader.onload = async (event) => {
           try {
             const csv = event.target?.result as string;
             const lines = csv.split("\n");
@@ -62,34 +55,30 @@ export default function AttendancePage() {
               if (!lines[i].trim()) continue;
 
               const values = lines[i].split(",");
-              const record: AttendanceRecord = {
-                id: Date.now().toString() + i,
+              const entryTime = values[2].trim();
+              const exitTime = values[3].trim();
+              const breaks = parseInt(values[4] || "0");
+
+              const [entryH, entryM] = entryTime.split(":").map(Number);
+              const [exitH, exitM] = exitTime.split(":").map(Number);
+              const totalMinutes = (exitH * 60 + exitM) - (entryH * 60 + entryM) - breaks;
+              const totalHours = Math.round((totalMinutes / 60) * 10) / 10;
+
+              const record: Omit<AttendanceRecord, "id" | "createdAt" | "updatedAt"> = {
                 employeeId: values[0].trim(),
                 date: values[1].trim(),
-                entryTime: values[2].trim(),
-                exitTime: values[3].trim(),
-                breaks: parseInt(values[4] || "0"),
-                totalHours: 0,
-                overtime: 0,
+                entryTime,
+                exitTime,
+                breaks,
+                totalHours,
+                overtime: totalHours > 8 ? totalHours - 8 : 0,
                 status: "present",
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
               };
-
-              const [entryH, entryM] = record.entryTime.split(":").map(Number);
-              const [exitH, exitM] = record.exitTime.split(":").map(Number);
-              const totalMinutes = (exitH * 60 + exitM) - (entryH * 60 + entryM) - record.breaks;
-              record.totalHours = Math.round((totalMinutes / 60) * 10) / 10;
-
-              if (record.totalHours > 8) {
-                record.overtime = record.totalHours - 8;
-              }
 
               newRecords.push(record);
             }
 
-            setRecords([...records, ...newRecords]);
-            toast.success(`Successfully imported ${newRecords.length} record(s)`);
+            await saveToFirebase(newRecords);
           } catch (error) {
             setUploadError("Error parsing CSV file. Please check the format.");
             toast.error("Error parsing CSV file");
@@ -101,34 +90,30 @@ export default function AttendancePage() {
 
         for (let i = 0; i < data.length; i++) {
           const row = data[i];
-          const record: AttendanceRecord = {
-            id: Date.now().toString() + i,
+          const entryTime = String(row["Entry Time"] || row[2] || "").trim();
+          const exitTime = String(row["Exit Time"] || row[3] || "").trim();
+          const breaks = parseInt(String(row["Breaks (minutes)"] || row[4] || "0"));
+
+          const [entryH, entryM] = entryTime.split(":").map(Number);
+          const [exitH, exitM] = exitTime.split(":").map(Number);
+          const totalMinutes = (exitH * 60 + exitM) - (entryH * 60 + entryM) - breaks;
+          const totalHours = Math.round((totalMinutes / 60) * 10) / 10;
+
+          const record: Omit<AttendanceRecord, "id" | "createdAt" | "updatedAt"> = {
             employeeId: String(row["Employee ID"] || row[0] || "").trim(),
             date: String(row["Date"] || row[1] || "").trim(),
-            entryTime: String(row["Entry Time"] || row[2] || "").trim(),
-            exitTime: String(row["Exit Time"] || row[3] || "").trim(),
-            breaks: parseInt(String(row["Breaks (minutes)"] || row[4] || "0")),
-            totalHours: 0,
-            overtime: 0,
+            entryTime,
+            exitTime,
+            breaks,
+            totalHours,
+            overtime: totalHours > 8 ? totalHours - 8 : 0,
             status: "present",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
           };
-
-          const [entryH, entryM] = record.entryTime.split(":").map(Number);
-          const [exitH, exitM] = record.exitTime.split(":").map(Number);
-          const totalMinutes = (exitH * 60 + exitM) - (entryH * 60 + entryM) - record.breaks;
-          record.totalHours = Math.round((totalMinutes / 60) * 10) / 10;
-
-          if (record.totalHours > 8) {
-            record.overtime = record.totalHours - 8;
-          }
 
           newRecords.push(record);
         }
 
-        setRecords([...records, ...newRecords]);
-        toast.success(`Successfully imported ${newRecords.length} record(s)`);
+        await saveToFirebase(newRecords);
       } else {
         setUploadError("Please upload a CSV or Excel file (.csv, .xlsx, .xls)");
         toast.error("Invalid file format");
@@ -136,6 +121,44 @@ export default function AttendancePage() {
     } catch (error: any) {
       setUploadError(error.message || "Error uploading file. Please try again.");
       toast.error(error.message || "Error uploading file");
+    }
+  };
+
+  const saveToFirebase = async (
+    recordsToSave: Omit<AttendanceRecord, "id" | "createdAt" | "updatedAt">[]
+  ) => {
+    try {
+      const result = await addMultipleAttendanceRecordsToFirebase(recordsToSave);
+
+      if (result.success.length > 0) {
+        setRecords([...records, ...result.success]);
+        toast.success(`Successfully imported ${result.success.length} record(s)`);
+      }
+
+      if (result.errors.length > 0) {
+        toast.error(`Failed to import ${result.errors.length} record(s)`);
+      }
+    } catch (error: any) {
+      setUploadError(error.message || "Error saving records to Firebase");
+      toast.error(error.message || "Error saving records");
+    }
+  };
+
+  const handleDeleteRecord = async (id: string) => {
+    if (
+      !confirm(
+        "Are you sure you want to delete this attendance record?"
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await deleteAttendanceRecordFromFirebase(id);
+      setRecords(records.filter((r) => r.id !== id));
+      toast.success("Attendance record deleted");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to delete record");
     }
   };
 
@@ -272,6 +295,9 @@ export default function AttendancePage() {
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">
                     Status
                   </th>
+                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -310,6 +336,14 @@ export default function AttendancePage() {
                       >
                         {record.status}
                       </span>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => handleDeleteRecord(record.id)}
+                        className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-600 hover:text-destructive"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </td>
                   </tr>
                 ))}
