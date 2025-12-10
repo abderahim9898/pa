@@ -1,8 +1,9 @@
 import { useState } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, Search } from "lucide-react";
+import { Plus, Edit2, Trash2, Search, Upload } from "lucide-react";
 import { Employee } from "@shared/api";
+import { parseExcelFile, mapExcelRowToEmployee } from "@/lib/excel-utils";
 
 // Mock employee data
 const MOCK_EMPLOYEES: Employee[] = [
