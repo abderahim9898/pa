@@ -110,25 +110,33 @@ export default function EmployeesPage() {
     setShowModal(true);
   };
 
-  const handleSave = (formData: any) => {
-    if (editingEmployee) {
-      setEmployees(
-        employees.map((emp) =>
-          emp.id === editingEmployee.id
-            ? { ...emp, ...formData, updatedAt: new Date().toISOString() }
-            : emp
-        )
-      );
-    } else {
-      const newEmployee: Employee = {
-        id: Date.now().toString(),
-        ...formData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setEmployees([...employees, newEmployee]);
+  const handleSave = async (formData: any) => {
+    try {
+      if (editingEmployee) {
+        await employeeService.update(editingEmployee.id, {
+          ...formData,
+          updatedAt: new Date().toISOString(),
+        });
+        setEmployees(
+          employees.map((emp) =>
+            emp.id === editingEmployee.id
+              ? { ...emp, ...formData, updatedAt: new Date().toISOString() }
+              : emp
+          )
+        );
+      } else {
+        const newEmployeeData = {
+          ...formData,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        const employeeId = await employeeService.create(newEmployeeData);
+        setEmployees([{ ...newEmployeeData, id: employeeId } as Employee, ...employees]);
+      }
+      setShowModal(false);
+    } catch (error) {
+      console.error("Error saving employee:", error);
     }
-    setShowModal(false);
   };
 
   const handleExcelUpload = async (file: File) => {
