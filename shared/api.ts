@@ -78,6 +78,43 @@ export interface PayrollRecord {
 }
 
 /**
+ * Contract record
+ */
+export interface Contract {
+  id: string;
+  employeeId: string;
+  contractType: "CDI" | "CDD" | "Stage" | "Freelance";
+  startDate: string;
+  endDate?: string;
+  salary: number;
+  position: string;
+  department: string;
+  description?: string;
+  status: "active" | "terminated" | "suspended";
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Advance record (Avance)
+ */
+export interface Advance {
+  id: string;
+  employeeId: string;
+  amount: number;
+  requestDate: string;
+  approvalDate?: string;
+  deductionStartDate?: string;
+  deductionEndDate?: string;
+  monthlyDeduction: number;
+  reason?: string;
+  status: "pending" | "approved" | "rejected" | "completed";
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
  * User authentication
  */
 export interface User {
