@@ -185,7 +185,7 @@ const generateAdvances = (employeeIds: string[]): Omit<Advance, "id">[] => [
     employeeId: employeeIds[2],
     amount: 2000,
     requestDate: "2024-01-20",
-    requestDate: "2024-01-20",
+    monthlyDeduction: 500,
     status: "pending",
     notes: "Awaiting manager approval",
     createdAt: new Date().toISOString(),
