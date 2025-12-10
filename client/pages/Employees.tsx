@@ -310,11 +310,13 @@ function EmployeeModal({
   employees,
   onSave,
   onClose,
+  onEditExisting,
 }: {
   employee: Employee | null;
   employees: Employee[];
   onSave: (data: any) => void;
   onClose: () => void;
+  onEditExisting?: (emp: Employee) => void;
 }) {
   const getNextMatricule = (): string => {
     if (employee) return employee.matricule;
