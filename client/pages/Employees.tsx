@@ -314,6 +314,12 @@ function EmployeeModal({
     employee || {
       matricule: "",
       fullName: "",
+      firstName: "",
+      lastName: "",
+      dateOfBirth: "",
+      cinNumber: "",
+      cinExpirationDate: "",
+      address: "",
       email: "",
       phone: "",
       department: "Engineering",
@@ -375,6 +381,84 @@ function EmployeeModal({
                 }
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-2">
+                First Name (Prénom)
+              </label>
+              <input
+                type="text"
+                value={formData.firstName}
+                onChange={(e) =>
+                  setFormData({ ...formData, firstName: e.target.value })
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-2">
+                Last Name (Nom)
+              </label>
+              <input
+                type="text"
+                value={formData.lastName}
+                onChange={(e) =>
+                  setFormData({ ...formData, lastName: e.target.value })
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-2">
+                Date of Birth (Date de Naissance)
+              </label>
+              <input
+                type="date"
+                value={formData.dateOfBirth}
+                onChange={(e) =>
+                  setFormData({ ...formData, dateOfBirth: e.target.value })
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-2">
+                CIN Number (N° CIN)
+              </label>
+              <input
+                type="text"
+                value={formData.cinNumber}
+                onChange={(e) =>
+                  setFormData({ ...formData, cinNumber: e.target.value })
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-2">
+                CIN Expiration Date (Date Expire CIN)
+              </label>
+              <input
+                type="date"
+                value={formData.cinExpirationDate}
+                onChange={(e) =>
+                  setFormData({ ...formData, cinExpirationDate: e.target.value })
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-2">
+                Address (Adresse)
+              </label>
+              <input
+                type="text"
+                value={formData.address}
+                onChange={(e) =>
+                  setFormData({ ...formData, address: e.target.value })
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
             <div>
@@ -474,6 +558,109 @@ function EmployeeModal({
             </Button>
             <Button type="submit">
               {employee ? "Update Employee" : "Add Employee"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function UploadModal({
+  onUpload,
+  onClose,
+  error,
+}: {
+  onUpload: (file: File) => Promise<void>;
+  onClose: () => void;
+  error: string;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) return;
+
+    setIsLoading(true);
+    try {
+      await onUpload(file);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl shadow-xl max-w-lg w-full">
+        <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <h2 className="text-xl font-bold text-gray-900">Upload Employees</h2>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-600"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-900">
+              Excel File
+            </label>
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-primary transition cursor-pointer">
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleFileChange}
+                className="hidden"
+                id="file-input"
+                required
+              />
+              <label htmlFor="file-input" className="cursor-pointer block">
+                <Upload className="w-12 h-12 text-gray-400 mx-auto mb-2" />
+                <p className="text-sm text-gray-600">
+                  {file ? file.name : "Click to select or drag and drop"}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Supports .xlsx, .xls, .csv
+                </p>
+              </label>
+            </div>
+          </div>
+
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <p className="text-sm text-blue-900 font-medium mb-2">
+              Expected columns (case-insensitive):
+            </p>
+            <div className="text-xs text-blue-800 space-y-1">
+              <p>• Matricule • Full Name / (Nom + Prenome)</p>
+              <p>• Email • Phone • Department • Contract Type</p>
+              <p>• Monthly Salary • Daily Salary • Start Date</p>
+              <p>• Date of Birth (Date de Naissence) • CIN Number (N° CIN)</p>
+              <p>• CIN Expiration Date (Date Expire CIN) • Address (Adresse)</p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <p className="text-sm text-red-900">{error}</p>
+            </div>
+          )}
+
+          <div className="flex gap-4 justify-end pt-4 border-t border-gray-200">
+            <Button variant="outline" onClick={onClose} disabled={isLoading}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!file || isLoading}>
+              {isLoading ? "Uploading..." : "Upload"}
             </Button>
           </div>
         </form>
