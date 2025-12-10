@@ -63,6 +63,24 @@ export default function EmployeesPage() {
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadError, setUploadError] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadEmployees();
+  }, []);
+
+  const loadEmployees = async () => {
+    try {
+      setLoading(true);
+      const data = await employeeService.getAll();
+      setEmployees(data);
+    } catch (error) {
+      console.error("Error loading employees:", error);
+      // Keep mock data as fallback
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredEmployees = employees.filter(
     (emp) =>
