@@ -283,6 +283,9 @@ export default function EmployeesPage() {
             employees={employees}
             onSave={handleSave}
             onClose={() => setShowModal(false)}
+            onEditExisting={(emp) => {
+              setEditingEmployee(emp);
+            }}
           />
         )}
 
