@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit2, Trash2, Search, Upload } from "lucide-react";
 import { Employee } from "@shared/api";
 import { parseExcelFile, mapExcelRowToEmployee } from "@/lib/excel-utils";
+import { employeeService } from "@/lib/firebase-service";
 
-// Mock employee data
+// Fallback mock employee data
 const MOCK_EMPLOYEES: Employee[] = [
   {
     id: "1",
