@@ -365,12 +365,12 @@ function PayrollModal({ payroll, employees, onSave, onClose }: PayrollModalProps
   const [isLoading, setIsLoading] = useState(false);
 
   const calculateNetSalary = () => {
-    const net =
-      formData.baseSalary +
-      formData.overtimeAmount +
-      formData.bonuses -
-      formData.deductions;
-    setFormData({ ...formData, netSalary: Math.max(0, net) });
+    const baseSal = formData.baseSalary || 0;
+    const overtime = formData.overtimeAmount || 0;
+    const bonus = formData.bonuses || 0;
+    const deduct = formData.deductions || 0;
+    const net = baseSal + overtime + bonus - deduct;
+    setFormData({ ...formData, netSalary: Math.max(0, isNaN(net) ? 0 : net) });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
