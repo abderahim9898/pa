@@ -157,10 +157,20 @@ export default function EmployeesPage() {
             <h1 className="text-3xl font-bold text-gray-900">Employees</h1>
             <p className="text-gray-600 mt-1">Manage your employee records</p>
           </div>
-          <Button onClick={handleAddNew} className="w-full sm:w-auto">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Employee
-          </Button>
+          <div className="flex gap-2 w-full sm:w-auto flex-col sm:flex-row">
+            <Button
+              onClick={() => setShowUploadModal(true)}
+              variant="outline"
+              className="w-full sm:w-auto"
+            >
+              <Upload className="w-4 h-4 mr-2" />
+              Upload Excel
+            </Button>
+            <Button onClick={handleAddNew} className="w-full sm:w-auto">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Employee
+            </Button>
+          </div>
         </div>
 
         {/* Search and Filter */}
