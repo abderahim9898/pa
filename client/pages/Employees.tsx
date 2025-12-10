@@ -350,6 +350,51 @@ function EmployeeModal({
       status: "active",
     }
   );
+  const [cinMatch, setCinMatch] = useState<Employee | null>(null);
+
+  const handleCinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const cinValue = e.target.value.trim();
+    setFormData({ ...formData, cinNumber: cinValue });
+
+    if (!cinValue) {
+      setCinMatch(null);
+      return;
+    }
+
+    const matched = employees.find(
+      (emp) =>
+        emp.cinNumber &&
+        emp.cinNumber.toLowerCase() === cinValue.toLowerCase() &&
+        emp.id !== employee?.id
+    );
+
+    if (matched) {
+      setCinMatch(matched);
+      setFormData({
+        ...matched,
+        matricule: matched.matricule,
+        fullName: matched.fullName,
+        firstName: matched.firstName || "",
+        lastName: matched.lastName || "",
+        dateOfBirth: matched.dateOfBirth || "",
+        cinNumber: matched.cinNumber || "",
+        cinExpirationDate: matched.cinExpirationDate || "",
+        address: matched.address || "",
+        email: matched.email,
+        phone: matched.phone || "",
+        department: matched.department,
+        contractType: matched.contractType,
+        monthlySalary: matched.monthlySalary,
+        dailySalary: matched.dailySalary || 0,
+        startDate: matched.startDate,
+        benefits: matched.benefits,
+        deductions: matched.deductions,
+        status: matched.status,
+      });
+    } else {
+      setCinMatch(null);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
