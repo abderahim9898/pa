@@ -18,6 +18,12 @@ export interface Employee {
   id: string;
   matricule: string;
   fullName: string;
+  firstName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  cinNumber?: string;
+  cinExpirationDate?: string;
+  address?: string;
   email: string;
   phone?: string;
   department: string;
