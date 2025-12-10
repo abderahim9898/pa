@@ -1,8 +1,31 @@
 import Layout from "@/components/Layout";
-import { Settings as SettingsIcon, ArrowRight } from "lucide-react";
+import { Settings as SettingsIcon, ArrowRight, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { seedDatabase } from "@/lib/seed-data";
 
 export default function SettingsPage() {
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [seedMessage, setSeedMessage] = useState("");
+
+  const handleSeedDatabase = async () => {
+    setIsSeeding(true);
+    setSeedMessage("");
+    try {
+      await seedDatabase();
+      setSeedMessage("✓ Demo data seeded successfully! Reloading...");
+      setTimeout(() => {
+        window.location.reload();
+      }, 2000);
+    } catch (error) {
+      setSeedMessage(
+        `✗ Error: ${error instanceof Error ? error.message : "Unknown error"}`
+      );
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="space-y-6">
