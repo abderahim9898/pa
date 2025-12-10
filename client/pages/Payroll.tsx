@@ -455,13 +455,14 @@ function PayrollModal({ payroll, employees, onSave, onClose }: PayrollModalProps
               </label>
               <input
                 type="number"
-                value={formData.baseSalary}
-                onChange={(e) =>
+                value={formData.baseSalary || 0}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
                   setFormData({
                     ...formData,
-                    baseSalary: parseFloat(e.target.value),
-                  })
-                }
+                    baseSalary: isNaN(val) ? 0 : val,
+                  });
+                }}
                 onBlur={calculateNetSalary}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 required
@@ -473,13 +474,14 @@ function PayrollModal({ payroll, employees, onSave, onClose }: PayrollModalProps
               </label>
               <input
                 type="number"
-                value={formData.overtimeAmount}
-                onChange={(e) =>
+                value={formData.overtimeAmount || 0}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
                   setFormData({
                     ...formData,
-                    overtimeAmount: parseFloat(e.target.value),
-                  })
-                }
+                    overtimeAmount: isNaN(val) ? 0 : val,
+                  });
+                }}
                 onBlur={calculateNetSalary}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               />
@@ -490,13 +492,14 @@ function PayrollModal({ payroll, employees, onSave, onClose }: PayrollModalProps
               </label>
               <input
                 type="number"
-                value={formData.bonuses}
-                onChange={(e) =>
+                value={formData.bonuses || 0}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
                   setFormData({
                     ...formData,
-                    bonuses: parseFloat(e.target.value),
-                  })
-                }
+                    bonuses: isNaN(val) ? 0 : val,
+                  });
+                }}
                 onBlur={calculateNetSalary}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               />
@@ -507,13 +510,14 @@ function PayrollModal({ payroll, employees, onSave, onClose }: PayrollModalProps
               </label>
               <input
                 type="number"
-                value={formData.deductions}
-                onChange={(e) =>
+                value={formData.deductions || 0}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
                   setFormData({
                     ...formData,
-                    deductions: parseFloat(e.target.value),
-                  })
-                }
+                    deductions: isNaN(val) ? 0 : val,
+                  });
+                }}
                 onBlur={calculateNetSalary}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               />
