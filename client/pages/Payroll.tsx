@@ -527,7 +527,7 @@ function PayrollModal({ payroll, employees, onSave, onClose }: PayrollModalProps
                 Net Salary
               </label>
               <div className="px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 font-semibold">
-                ${formData.netSalary.toLocaleString()}
+                ${isNaN(formData.netSalary) ? 0 : formData.netSalary.toLocaleString()}
               </div>
             </div>
           </div>
