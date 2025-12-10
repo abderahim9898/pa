@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BarChart3, Users, Clock, FileText, LogOut, Menu, X, Settings, MoreVertical } from "lucide-react";
+import { BarChart3, Users, Clock, FileText, LogOut, Menu, X, Settings, MoreVertical, ScrollText, Wallet } from "lucide-react";
 import { Button } from "./ui/button";
 
 interface LayoutProps {
