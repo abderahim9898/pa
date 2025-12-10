@@ -284,6 +284,18 @@ export default function EmployeesPage() {
             onClose={() => setShowModal(false)}
           />
         )}
+
+        {/* Upload Modal */}
+        {showUploadModal && (
+          <UploadModal
+            onUpload={handleExcelUpload}
+            onClose={() => {
+              setShowUploadModal(false);
+              setUploadError("");
+            }}
+            error={uploadError}
+          />
+        )}
       </div>
     </Layout>
   );
