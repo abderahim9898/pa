@@ -1,0 +1,49 @@
+import Layout from "@/components/Layout";
+import { Settings as SettingsIcon, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export default function SettingsPage() {
+  return (
+    <Layout>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
+          <p className="text-gray-600 mt-1">Manage your account and preferences</p>
+        </div>
+
+        <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
+          <SettingsIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+          <h2 className="text-2xl font-semibold text-gray-900 mb-3">
+            Settings & Configuration
+          </h2>
+          <p className="text-gray-600 mb-6 max-w-2xl mx-auto">
+            Account settings, user management, email notifications, and system configuration.
+            Continue prompting to customize this page.
+          </p>
+          <Button className="mx-auto">
+            <span>Coming Soon</span>
+            <ArrowRight className="w-4 h-4 ml-2" />
+          </Button>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-6 border border-teal-200">
+            <h3 className="font-semibold text-teal-900 mb-2">Account Settings</h3>
+            <ul className="text-sm text-teal-800 space-y-2">
+              <li>✓ Profile management</li>
+              <li>✓ Email notifications</li>
+              <li>✓ Password security</li>
+              <li>✓ Two-factor authentication</li>
+            </ul>
+          </div>
+          <div className="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-6 border border-pink-200">
+            <h3 className="font-semibold text-pink-900 mb-2">System Configuration</h3>
+            <p className="text-sm text-pink-800">
+              Configure payroll parameters, tax settings, company information, and user roles.
+            </p>
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+}
