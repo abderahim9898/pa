@@ -15,24 +15,44 @@ export default function AttendancePage() {
   const [uploadError, setUploadError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const handleCSVUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [allRecords, allEmployees] = await Promise.all([
+        attendanceService.getAll(),
+        employeeService.getAll(),
+      ]);
+      setRecords(allRecords);
+      const empMap = new Map(allEmployees.map(emp => [emp.id, emp]));
+      setEmployees(empMap);
+    } catch (error) {
+      console.error("Error loading attendance data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCSVUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const csv = event.target?.result as string;
         const lines = csv.split("\n");
-        const headers = lines[0].split(",");
 
         const newRecords: AttendanceRecord[] = [];
-        for (let i = 1; i < lines.length; i++) {
+        for (let i = 0; i < lines.length; i++) {
           if (!lines[i].trim()) continue;
 
           const values = lines[i].split(",");
           const record: AttendanceRecord = {
-            id: Date.now().toString() + i,
+            id: "",
             employeeId: values[0].trim(),
             date: values[1].trim(),
             entryTime: values[2].trim(),
@@ -58,8 +78,13 @@ export default function AttendancePage() {
           newRecords.push(record);
         }
 
-        setRecords([...records, ...newRecords]);
+        // Save to Firebase
+        for (const record of newRecords) {
+          await attendanceService.create(record);
+        }
+
         setUploadError("");
+        await loadData();
       } catch (error) {
         setUploadError("Error parsing CSV file. Please check the format.");
       }
