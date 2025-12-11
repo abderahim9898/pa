@@ -240,13 +240,15 @@ export default function AttendancePage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRecords.map((record) => (
+                {filteredRecords.map((record) => {
+                  const employee = employees.get(record.employeeId);
+                  return (
                   <tr
                     key={record.id}
                     className="border-b border-gray-200 hover:bg-gray-50 transition"
                   >
                     <td className="px-6 py-4 font-medium text-gray-900">
-                      {record.employeeId}
+                      {employee?.fullName || record.employeeId}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       {record.entryTime}
@@ -277,7 +279,8 @@ export default function AttendancePage() {
                       </span>
                     </td>
                   </tr>
-                ))}
+                );
+                })}
               </tbody>
             </table>
           </div>
