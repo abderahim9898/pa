@@ -1,64 +1,59 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Upload, Download, Calendar, Clock, Users } from "lucide-react";
+import { Upload, Download, Calendar, Clock, Users, Trash2 } from "lucide-react";
 import { AttendanceRecord } from "@shared/api";
-
-// Mock attendance data
-const MOCK_ATTENDANCE: AttendanceRecord[] = [
-  {
-    id: "1",
-    employeeId: "1",
-    date: "2024-01-15",
-    entryTime: "08:30",
-    exitTime: "17:00",
-    breaks: 60,
-    totalHours: 8.5,
-    overtime: 0.5,
-    status: "present",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: "2",
-    employeeId: "2",
-    date: "2024-01-15",
-    entryTime: "09:00",
-    exitTime: "17:30",
-    breaks: 60,
-    totalHours: 8,
-    overtime: 0,
-    status: "late",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
+import { attendanceService, employeeService } from "@/lib/firebase-service";
+import { Employee } from "@shared/api";
+import * as XLSX from "xlsx";
 
 export default function AttendancePage() {
-  const [records, setRecords] = useState<AttendanceRecord[]>(MOCK_ATTENDANCE);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [employees, setEmployees] = useState<Map<string, Employee>>(new Map());
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split("T")[0]
   );
   const [uploadError, setUploadError] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const handleCSVUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [allRecords, allEmployees] = await Promise.all([
+        attendanceService.getAll(),
+        employeeService.getAll(),
+      ]);
+      setRecords(allRecords);
+      const empMap = new Map(allEmployees.map(emp => [emp.id, emp]));
+      setEmployees(empMap);
+    } catch (error) {
+      console.error("Error loading attendance data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCSVUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const csv = event.target?.result as string;
         const lines = csv.split("\n");
-        const headers = lines[0].split(",");
 
         const newRecords: AttendanceRecord[] = [];
-        for (let i = 1; i < lines.length; i++) {
+        for (let i = 0; i < lines.length; i++) {
           if (!lines[i].trim()) continue;
 
           const values = lines[i].split(",");
           const record: AttendanceRecord = {
-            id: Date.now().toString() + i,
+            id: "",
             employeeId: values[0].trim(),
             date: values[1].trim(),
             entryTime: values[2].trim(),
@@ -84,8 +79,13 @@ export default function AttendancePage() {
           newRecords.push(record);
         }
 
-        setRecords([...records, ...newRecords]);
+        // Save to Firebase
+        for (const record of newRecords) {
+          await attendanceService.create(record);
+        }
+
         setUploadError("");
+        await loadData();
       } catch (error) {
         setUploadError("Error parsing CSV file. Please check the format.");
       }
@@ -96,15 +96,80 @@ export default function AttendancePage() {
   const filteredRecords = records.filter((record) => record.date === selectedDate);
 
   const downloadTemplate = () => {
-    const csv =
-      "Employee ID,Date,Entry Time,Exit Time,Breaks (minutes)\nEMP001,2024-01-15,08:30,17:00,60\nEMP002,2024-01-15,09:00,17:30,60";
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "attendance_template.csv";
-    a.click();
+    const templateData = [
+      ["Employee ID", "Date", "Entry Time", "Exit Time", "Breaks (minutes)"],
+      ["EMP001", new Date("2024-01-15"), "08:30", "17:00", 60],
+      ["EMP002", new Date("2024-01-15"), "09:00", "17:30", 60],
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+
+    // Set column widths
+    worksheet["!cols"] = [
+      { wch: 15 }, // Employee ID
+      { wch: 15 }, // Date
+      { wch: 12 }, // Entry Time
+      { wch: 12 }, // Exit Time
+      { wch: 18 }, // Breaks
+    ];
+
+    // Format Date column as DATE
+    const dateCol = worksheet["B2"];
+    if (dateCol) {
+      dateCol.z = "yyyy-mm-dd";
+    }
+    const dateCol2 = worksheet["B3"];
+    if (dateCol2) {
+      dateCol2.z = "yyyy-mm-dd";
+    }
+
+    // Add header formatting
+    for (let i = 65; i <= 69; i++) {
+      const cellRef = String.fromCharCode(i) + "1";
+      if (worksheet[cellRef]) {
+        worksheet[cellRef].s = {
+          font: { bold: true, color: { rgb: "FFFFFF" } },
+          fill: { fgColor: { rgb: "3B82F6" } },
+          alignment: { horizontal: "center" },
+        };
+      }
+    }
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
+    XLSX.writeFile(workbook, "attendance_template.xlsx");
   };
+
+  const handleDeleteAllAttendance = async () => {
+    if (!confirm("⚠️ WARNING: This will delete ALL attendance records from Firebase. This action cannot be undone. Continue?")) {
+      return;
+    }
+
+    if (!confirm("Are you absolutely sure? Click OK again to confirm deletion of all attendance records.")) {
+      return;
+    }
+
+    try {
+      for (const record of records) {
+        await attendanceService.delete(record.id);
+      }
+      setRecords([]);
+      alert("✓ All attendance records have been deleted successfully.");
+    } catch (error) {
+      console.error("Error deleting attendance records:", error);
+      alert("Error deleting attendance records. Please try again.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-64">
+          <p className="text-gray-600">Loading attendance data...</p>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -138,6 +203,14 @@ export default function AttendancePage() {
                 </span>
               </Button>
             </label>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteAllAttendance}
+              className="w-full sm:w-auto"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete All
+            </Button>
           </div>
         </div>
 
@@ -208,7 +281,7 @@ export default function AttendancePage() {
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">
-                    Employee ID
+                    Employee
                   </th>
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">
                     Entry Time
@@ -231,13 +304,15 @@ export default function AttendancePage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRecords.map((record) => (
+                {filteredRecords.map((record) => {
+                  const employee = employees.get(record.employeeId);
+                  return (
                   <tr
                     key={record.id}
                     className="border-b border-gray-200 hover:bg-gray-50 transition"
                   >
                     <td className="px-6 py-4 font-medium text-gray-900">
-                      {record.employeeId}
+                      {employee?.fullName || record.employeeId}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       {record.entryTime}
@@ -268,7 +343,8 @@ export default function AttendancePage() {
                       </span>
                     </td>
                   </tr>
-                ))}
+                );
+                })}
               </tbody>
             </table>
           </div>
@@ -282,15 +358,19 @@ export default function AttendancePage() {
 
         {/* CSV Upload Help */}
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <h3 className="font-semibold text-blue-900 mb-3">CSV Format Guide</h3>
+          <h3 className="font-semibold text-blue-900 mb-3">Upload Format Guide</h3>
           <p className="text-sm text-blue-800 mb-4">
-            Your CSV file should have the following columns (no header required):
+            Your file should have the following columns with a header row:
           </p>
-          <code className="block bg-white p-4 rounded border border-blue-200 text-sm font-mono text-gray-900 overflow-x-auto">
+          <code className="block bg-white p-4 rounded border border-blue-200 text-sm font-mono text-gray-900 overflow-x-auto mb-4">
             {`Employee ID,Date,Entry Time,Exit Time,Breaks (minutes)
 EMP001,2024-01-15,08:30,17:00,60
 EMP002,2024-01-15,09:00,17:30,60`}
           </code>
+          <p className="text-sm text-blue-800">
+            <strong>Date Format:</strong> Use YYYY-MM-DD format (e.g., 2024-01-15).
+            Click "Download Template" to get a properly formatted Excel file with date formatting already applied.
+          </p>
         </div>
       </div>
     </Layout>
