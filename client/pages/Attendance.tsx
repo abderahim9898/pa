@@ -5,6 +5,7 @@ import { Upload, Download, Calendar, Clock, Users, Trash2 } from "lucide-react";
 import { AttendanceRecord } from "@shared/api";
 import { attendanceService, employeeService } from "@/lib/firebase-service";
 import { Employee } from "@shared/api";
+import * as XLSX from "xlsx";
 
 export default function AttendancePage() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
