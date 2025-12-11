@@ -1,45 +1,19 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Upload, Download, Calendar, Clock, Users } from "lucide-react";
 import { AttendanceRecord } from "@shared/api";
-
-// Mock attendance data
-const MOCK_ATTENDANCE: AttendanceRecord[] = [
-  {
-    id: "1",
-    employeeId: "1",
-    date: "2024-01-15",
-    entryTime: "08:30",
-    exitTime: "17:00",
-    breaks: 60,
-    totalHours: 8.5,
-    overtime: 0.5,
-    status: "present",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: "2",
-    employeeId: "2",
-    date: "2024-01-15",
-    entryTime: "09:00",
-    exitTime: "17:30",
-    breaks: 60,
-    totalHours: 8,
-    overtime: 0,
-    status: "late",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
+import { attendanceService, employeeService } from "@/lib/firebase-service";
+import { Employee } from "@shared/api";
 
 export default function AttendancePage() {
-  const [records, setRecords] = useState<AttendanceRecord[]>(MOCK_ATTENDANCE);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [employees, setEmployees] = useState<Map<string, Employee>>(new Map());
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split("T")[0]
   );
   const [uploadError, setUploadError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const handleCSVUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
