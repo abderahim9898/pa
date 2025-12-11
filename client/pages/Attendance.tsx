@@ -168,6 +168,14 @@ export default function AttendancePage() {
                 </span>
               </Button>
             </label>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteAllAttendance}
+              className="w-full sm:w-auto"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete All
+            </Button>
           </div>
         </div>
 
