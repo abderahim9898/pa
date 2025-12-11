@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Upload, Download, Calendar, Clock, Users } from "lucide-react";
+import { Upload, Download, Calendar, Clock, Users, Trash2 } from "lucide-react";
 import { AttendanceRecord } from "@shared/api";
 import { attendanceService, employeeService } from "@/lib/firebase-service";
 import { Employee } from "@shared/api";
