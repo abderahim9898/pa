@@ -1,28 +1,21 @@
 import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Download, Plus, Edit2, Trash2, DollarSign, TrendingUp } from "lucide-react";
-import { PayrollRecord, Employee } from "@shared/api";
-import { payrollService, employeeService } from "@/lib/firebase-service";
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { Download, Search, Calendar } from "lucide-react";
+import { Employee, AttendanceRecord, PayrollRecord } from "@shared/api";
+import { employeeService, attendanceService, payrollService } from "@/lib/firebase-service";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export default function PayrollPage() {
-  const [payrollRecords, setPayrollRecords] = useState<PayrollRecord[]>([]);
-  const [employees, setEmployees] = useState<Map<string, Employee>>(new Map());
-  const [selectedPeriod, setSelectedPeriod] = useState("");
-  const [showModal, setShowModal] = useState(false);
-  const [editingRecord, setEditingRecord] = useState<PayrollRecord | null>(null);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7)
+  );
   const [loading, setLoading] = useState(true);
-  const [formData, setFormData] = useState<Partial<PayrollRecord>>({
-    employeeId: "",
-    baseSalary: 0,
-    overtime: 0,
-    overtimeAmount: 0,
-    bonuses: 0,
-    deductions: 0,
-    netSalary: 0,
-    status: "draft",
-  });
 
   useEffect(() => {
     loadData();
@@ -31,111 +24,235 @@ export default function PayrollPage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [records, allEmployees] = await Promise.all([
-        payrollService.getAll(),
+      const [empData, attData] = await Promise.all([
         employeeService.getAll(),
+        attendanceService.getAll(),
       ]);
-      setPayrollRecords(records);
-      const empMap = new Map(allEmployees.map(emp => [emp.id, emp]));
-      setEmployees(empMap);
-      
-      if (records.length > 0) {
-        setSelectedPeriod(records[0].periodStart);
-      }
+      setEmployees(empData);
+      setAttendance(attData);
     } catch (error) {
-      console.error("Error loading payroll data:", error);
+      console.error("Error loading data:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredRecords = selectedPeriod
-    ? payrollRecords.filter(r => r.periodStart === selectedPeriod)
-    : payrollRecords;
+  const filteredEmployees = employees.filter(
+    (emp) =>
+      emp.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      emp.matricule.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
-  const chartData = payrollRecords
-    .slice(0, 12)
-    .map(record => ({
-      period: `${record.periodStart.slice(5)}`,
-      salary: record.baseSalary,
-      net: record.netSalary,
-      overtime: record.overtimeAmount,
-    }))
-    .reverse();
+  const getEmployeeDailyRecords = () => {
+    if (!selectedEmployee) return [];
 
-  const totalPayroll = filteredRecords.reduce((sum, r) => sum + r.netSalary, 0);
-  const totalOvertime = filteredRecords.reduce((sum, r) => sum + r.overtimeAmount, 0);
-  const totalDeductions = filteredRecords.reduce((sum, r) => sum + r.deductions, 0);
-  const avgSalary = filteredRecords.length > 0 ? totalPayroll / filteredRecords.length : 0;
+    const [year, month] = selectedMonth.split("-");
+    const monthStart = new Date(`${year}-${month}-01`);
+    const monthEnd = new Date(parseInt(year), parseInt(month), 0);
 
-  const handleAddNew = () => {
-    setEditingRecord(null);
-    setFormData({
-      employeeId: "",
-      baseSalary: 0,
-      overtime: 0,
-      overtimeAmount: 0,
-      bonuses: 0,
-      deductions: 0,
-      netSalary: 0,
-      status: "draft",
-      periodStart: new Date().toISOString().split("T")[0],
-      periodEnd: new Date().toISOString().split("T")[0],
+    return attendance
+      .filter(
+        (rec) =>
+          rec.employeeId === selectedEmployee.id &&
+          rec.date >= monthStart.toISOString().split("T")[0] &&
+          rec.date <= monthEnd.toISOString().split("T")[0]
+      )
+      .sort((a, b) => a.date.localeCompare(b.date));
+  };
+
+  const calculateDailyEarnings = (record: AttendanceRecord) => {
+    const hourlyRate = selectedEmployee!.dailySalary / 8; // Assuming 8-hour workday
+    return record.totalHours * hourlyRate;
+  };
+
+  const dailyRecords = getEmployeeDailyRecords();
+  const totalEarnings = dailyRecords.reduce(
+    (sum, rec) => sum + calculateDailyEarnings(rec),
+    0
+  );
+  const totalOvertimeEarnings = dailyRecords.reduce(
+    (sum, rec) => sum + rec.overtime * (selectedEmployee!.dailySalary / 8 * 1.5),
+    0
+  );
+  const estimatedDeductions = totalEarnings * 0.15; // 15% estimated deduction
+  const netEarnings = totalEarnings + totalOvertimeEarnings - estimatedDeductions;
+
+  const generatePDF = () => {
+    if (!selectedEmployee) return;
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    let yPosition = 10;
+
+    // Company Header with Logo
+    const logoSize = 15;
+    const logoText = "HR";
+    doc.setFillColor(59, 130, 246); // Blue color
+    doc.rect(10, yPosition, logoSize, logoSize, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont(undefined, "bold");
+    doc.text(logoText, 10 + logoSize / 2, yPosition + logoSize / 2 + 2, {
+      align: "center",
     });
-    setShowModal(true);
-  };
+    doc.setTextColor(0, 0, 0);
 
-  const handleEdit = (record: PayrollRecord) => {
-    setEditingRecord(record);
-    setFormData(record);
-    setShowModal(true);
-  };
+    // Company Name and Title
+    doc.setFontSize(16);
+    doc.setFont(undefined, "bold");
+    doc.text("HR MANAGEMENT SYSTEM", 30, yPosition + 5);
+    doc.setFontSize(10);
+    doc.setFont(undefined, "normal");
+    doc.text("Payroll Sheet", 30, yPosition + 12);
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this payroll record?")) {
-      try {
-        await payrollService.delete(id);
-        setPayrollRecords(payrollRecords.filter(r => r.id !== id));
-      } catch (error) {
-        console.error("Error deleting payroll record:", error);
+    yPosition += 25;
+
+    // Employee Information Section
+    doc.setFontSize(11);
+    doc.setFont(undefined, "bold");
+    doc.text("EMPLOYEE INFORMATION", 10, yPosition);
+
+    yPosition += 8;
+    doc.setFontSize(9);
+    doc.setFont(undefined, "normal");
+
+    const employeeInfoLines = [
+      [`Employee Name: ${selectedEmployee.fullName}`, `ID: ${selectedEmployee.matricule}`],
+      [
+        `Department: ${selectedEmployee.department}`,
+        `Position: ${selectedEmployee.contractType}`,
+      ],
+      [
+        `Email: ${selectedEmployee.email}`,
+        `Phone: ${selectedEmployee.phone || "N/A"}`,
+      ],
+      [`Address: ${selectedEmployee.address || "N/A"}`, ``],
+      [
+        `Monthly Salary: $${selectedEmployee.monthlySalary.toLocaleString()}`,
+        `Daily Salary: $${selectedEmployee.dailySalary.toLocaleString()}`,
+      ],
+    ];
+
+    employeeInfoLines.forEach((line) => {
+      if (line[0]) {
+        doc.text(line[0], 10, yPosition);
+        if (line[1]) {
+          doc.text(line[1], pageWidth / 2, yPosition);
+        }
+        yPosition += 5;
       }
-    }
-  };
+    });
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const dataToSave = {
-        ...formData,
-        netSalary: (formData.baseSalary || 0) + (formData.bonuses || 0) + (formData.overtimeAmount || 0) - (formData.deductions || 0),
-      };
+    yPosition += 5;
 
-      if (editingRecord) {
-        await payrollService.update(editingRecord.id, dataToSave as Partial<PayrollRecord>);
-        setPayrollRecords(payrollRecords.map(r => r.id === editingRecord.id ? { ...r, ...dataToSave } : r));
-      } else {
-        const id = await payrollService.create(dataToSave as Omit<PayrollRecord, "id">);
-        setPayrollRecords([{ ...dataToSave, id } as PayrollRecord, ...payrollRecords]);
+    // Payroll Period
+    doc.setFont(undefined, "bold");
+    doc.text(`Payroll Period: ${selectedMonth}`, 10, yPosition);
+    yPosition += 8;
+
+    // Daily Breakdown Table
+    doc.setFontSize(10);
+    doc.setFont(undefined, "bold");
+    doc.text("DAILY BREAKDOWN", 10, yPosition);
+    yPosition += 6;
+
+    const tableData: any[] = [];
+    dailyRecords.forEach((record) => {
+      const dayOfMonth = new Date(record.date).getDate();
+      const hourlyRate = selectedEmployee!.dailySalary / 8;
+      const dailyEarnings = calculateDailyEarnings(record);
+      const overtimeEarnings = record.overtime * hourlyRate * 1.5;
+      const deductions = (dailyEarnings + overtimeEarnings) * 0.15;
+
+      tableData.push([
+        dayOfMonth.toString(),
+        record.totalHours.toString(),
+        `$${hourlyRate.toFixed(2)}`,
+        `$${dailyEarnings.toFixed(2)}`,
+        record.overtime > 0 ? `$${overtimeEarnings.toFixed(2)}` : "$0.00",
+        `$${deductions.toFixed(2)}`,
+        `$${(dailyEarnings + overtimeEarnings - deductions).toFixed(2)}`,
+      ]);
+    });
+
+    autoTable(doc, {
+      startY: yPosition,
+      head: [
+        [
+          "Day",
+          "Hours",
+          "Hourly Rate",
+          "Daily Earnings",
+          "Overtime Earnings",
+          "Deductions",
+          "Net Daily",
+        ],
+      ],
+      body: tableData,
+      styles: {
+        fontSize: 8,
+        cellPadding: 3,
+      },
+      headStyles: {
+        fillColor: [59, 130, 246],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+      },
+      alternateRowStyles: {
+        fillColor: [245, 245, 245],
+      },
+    });
+
+    yPosition = (doc as any).lastAutoTable.finalY + 10;
+
+    // Summary Section
+    doc.setFont(undefined, "bold");
+    doc.setFontSize(10);
+    doc.text("SUMMARY", 10, yPosition);
+    yPosition += 6;
+
+    doc.setFont(undefined, "normal");
+    doc.setFontSize(9);
+
+    const summaryLines = [
+      [`Total Regular Earnings: `, `$${totalEarnings.toFixed(2)}`],
+      [`Total Overtime Earnings: `, `$${totalOvertimeEarnings.toFixed(2)}`],
+      [`Total Deductions (15%): `, `$${estimatedDeductions.toFixed(2)}`],
+      [`NET SALARY: `, `$${netEarnings.toFixed(2)}`],
+    ];
+
+    summaryLines.forEach(([label, value], index) => {
+      if (index === summaryLines.length - 1) {
+        doc.setFont(undefined, "bold");
+        doc.setFontSize(10);
       }
-      setShowModal(false);
-    } catch (error) {
-      console.error("Error saving payroll record:", error);
-    }
-  };
+      const x = 130;
+      doc.text(label, 10, yPosition);
+      doc.text(value, x, yPosition, { align: "right" });
+      yPosition += 5;
+    });
 
-  const downloadPayslips = () => {
-    const csv = filteredRecords.map(r => {
-      const emp = employees.get(r.employeeId);
-      return `${emp?.fullName || r.employeeId},${r.periodStart},${r.baseSalary},${r.overtime},${r.overtimeAmount},${r.bonuses},${r.deductions},${r.netSalary}`;
-    }).join("\n");
-    
-    const header = "Employee,Period,Base Salary,Overtime Hours,Overtime Amount,Bonuses,Deductions,Net Salary\n";
-    const blob = new Blob([header + csv], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `payroll_${selectedPeriod}.csv`;
-    a.click();
+    yPosition += 10;
+
+    // Footer
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(
+      `Generated on: ${new Date().toLocaleString()}`,
+      10,
+      pageHeight - 10
+    );
+    doc.text(
+      "This is an automatically generated payroll sheet.",
+      10,
+      pageHeight - 5
+    );
+
+    // Save PDF
+    doc.save(
+      `payroll_${selectedEmployee.matricule}_${selectedMonth}.pdf`
+    );
   };
 
   if (loading) {
@@ -152,327 +269,266 @@ export default function PayrollPage() {
     <Layout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Payroll Management</h1>
-            <p className="text-gray-600 mt-1">Manage and track employee payroll</p>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={downloadPayslips} variant="outline">
-              <Download className="w-4 h-4 mr-2" />
-              Export CSV
-            </Button>
-            <Button onClick={handleAddNew}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add Payroll
-            </Button>
-          </div>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Payroll Sheet Generator</h1>
+          <p className="text-gray-600 mt-1">Generate and download individual employee payroll sheets</p>
         </div>
 
-        {/* Period Filter */}
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <label className="block text-sm font-medium text-gray-900 mb-2">
-            Select Period
-          </label>
-          <select
-            value={selectedPeriod}
-            onChange={(e) => setSelectedPeriod(e.target.value)}
-            className="w-full md:w-64 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            {[...new Set(payrollRecords.map(r => r.periodStart))].map(period => (
-              <option key={period} value={period}>{period}</option>
-            ))}
-          </select>
-        </div>
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Employee Selector Section */}
+          <div className="lg:col-span-1 space-y-4">
+            <div className="bg-white rounded-lg border border-gray-200 p-6 sticky top-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Select Employee</h2>
 
-        {/* Stats */}
-        <div className="grid sm:grid-cols-4 gap-4">
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 mb-2">Total Payroll</p>
-                <p className="text-3xl font-bold text-gray-900">${totalPayroll.toLocaleString()}</p>
+              {/* Search */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  Search
+                </label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by name or ID..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
               </div>
-              <DollarSign className="w-12 h-12 text-primary/20" />
-            </div>
-          </div>
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 mb-2">Avg Salary</p>
-                <p className="text-3xl font-bold text-gray-900">${Math.round(avgSalary).toLocaleString()}</p>
-              </div>
-              <TrendingUp className="w-12 h-12 text-info/20" />
-            </div>
-          </div>
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 mb-2">Total Overtime</p>
-                <p className="text-3xl font-bold text-gray-900">${totalOvertime.toLocaleString()}</p>
-              </div>
-              <TrendingUp className="w-12 h-12 text-warning/20" />
-            </div>
-          </div>
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 mb-2">Total Deductions</p>
-                <p className="text-3xl font-bold text-gray-900">${totalDeductions.toLocaleString()}</p>
-              </div>
-              <DollarSign className="w-12 h-12 text-destructive/20" />
-            </div>
-          </div>
-        </div>
 
-        {/* Charts */}
-        {chartData.length > 0 && (
-          <div className="grid lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-lg border border-gray-200 p-6">
-              <h3 className="font-semibold text-gray-900 mb-4">Salary Trend</h3>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="period" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="salary" stroke="#3B82F6" />
-                  <Line type="monotone" dataKey="net" stroke="#10B981" />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-6">
-              <h3 className="font-semibold text-gray-900 mb-4">Overtime & Bonuses</h3>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="period" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="overtime" fill="#F59E0B" />
-                </BarChart>
-              </ResponsiveContainer>
+              {/* Month Selector */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  Select Month
+                </label>
+                <input
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              {/* Employee List */}
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {filteredEmployees.length === 0 ? (
+                  <p className="text-sm text-gray-600 text-center py-4">
+                    No employees found
+                  </p>
+                ) : (
+                  filteredEmployees.map((emp) => (
+                    <button
+                      key={emp.id}
+                      onClick={() => setSelectedEmployee(emp)}
+                      className={`w-full text-left p-3 rounded-lg border transition ${
+                        selectedEmployee?.id === emp.id
+                          ? "bg-primary/10 border-primary"
+                          : "border-gray-200 hover:bg-gray-50"
+                      }`}
+                    >
+                      <p className="font-medium text-gray-900">{emp.fullName}</p>
+                      <p className="text-xs text-gray-600">{emp.matricule}</p>
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Payroll Table */}
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">Employee</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">Period</th>
-                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">Base Salary</th>
-                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">Overtime</th>
-                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">Bonuses</th>
-                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">Deductions</th>
-                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">Net Salary</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">Status</th>
-                  <th className="px-6 py-4 text-right text-sm font-semibold text-gray-900">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.map((record) => {
-                  const emp = employees.get(record.employeeId);
-                  return (
-                    <tr key={record.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
-                      <td className="px-6 py-4 font-medium text-gray-900">{emp?.fullName || record.employeeId}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{record.periodStart}</td>
-                      <td className="px-6 py-4 text-sm text-right text-gray-900">${record.baseSalary.toLocaleString()}</td>
-                      <td className="px-6 py-4 text-sm text-right text-gray-900">${record.overtimeAmount.toLocaleString()}</td>
-                      <td className="px-6 py-4 text-sm text-right text-gray-900">${record.bonuses.toLocaleString()}</td>
-                      <td className="px-6 py-4 text-sm text-right text-gray-900">${record.deductions.toLocaleString()}</td>
-                      <td className="px-6 py-4 text-sm text-right font-bold text-gray-900">${record.netSalary.toLocaleString()}</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
-                          record.status === "paid"
-                            ? "bg-success/10 text-success"
-                            : record.status === "approved"
-                            ? "bg-info/10 text-info"
-                            : "bg-warning/10 text-warning"
-                        }`}>
-                          {record.status}
+          {/* Payroll Sheet Preview Section */}
+          <div className="lg:col-span-2">
+            {selectedEmployee ? (
+              <div className="bg-white rounded-lg border border-gray-200 p-8 space-y-6">
+                {/* Header with Logo */}
+                <div className="flex items-start gap-4 border-b border-gray-200 pb-6">
+                  <div className="w-12 h-12 bg-primary rounded flex items-center justify-center flex-shrink-0">
+                    <span className="text-white font-bold text-lg">HR</span>
+                  </div>
+                  <div className="flex-1">
+                    <h1 className="text-2xl font-bold text-gray-900">
+                      HR Management System
+                    </h1>
+                    <p className="text-gray-600">Payroll Sheet</p>
+                  </div>
+                </div>
+
+                {/* Employee Information */}
+                <div className="grid sm:grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="text-xs text-gray-600 font-semibold">EMPLOYEE NAME</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {selectedEmployee.fullName}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 font-semibold">ID</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {selectedEmployee.matricule}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 font-semibold">DEPARTMENT</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {selectedEmployee.department}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 font-semibold">DAILY SALARY</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      ${selectedEmployee.dailySalary.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-gray-600 font-semibold">ADDRESS</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {selectedEmployee.address || "N/A"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Daily Records Table */}
+                {dailyRecords.length > 0 ? (
+                  <>
+                    <div>
+                      <h3 className="font-semibold text-gray-900 mb-3">
+                        Daily Breakdown - {selectedMonth}
+                      </h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-gray-100 border border-gray-200">
+                              <th className="px-3 py-2 text-left font-semibold text-gray-900">
+                                Day
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-gray-900">
+                                Hours
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-gray-900">
+                                Rate
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-gray-900">
+                                Earnings
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-gray-900">
+                                Overtime
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-gray-900">
+                                Deductions
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-gray-900">
+                                Net
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {dailyRecords.map((record, idx) => {
+                              const hourlyRate = selectedEmployee.dailySalary / 8;
+                              const dailyEarnings = calculateDailyEarnings(record);
+                              const overtimeEarnings =
+                                record.overtime * hourlyRate * 1.5;
+                              const deductions =
+                                (dailyEarnings + overtimeEarnings) * 0.15;
+                              const dayOfMonth = new Date(record.date).getDate();
+
+                              return (
+                                <tr
+                                  key={idx}
+                                  className="border-b border-gray-200 hover:bg-gray-50"
+                                >
+                                  <td className="px-3 py-2 text-gray-900">
+                                    {dayOfMonth}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900">
+                                    {record.totalHours}h
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900">
+                                    ${hourlyRate.toFixed(2)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900 font-medium">
+                                    ${dailyEarnings.toFixed(2)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900">
+                                    {overtimeEarnings > 0
+                                      ? `$${overtimeEarnings.toFixed(2)}`
+                                      : "$0.00"}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900">
+                                    ${deductions.toFixed(2)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900 font-medium">
+                                    $
+                                    {(
+                                      dailyEarnings +
+                                      overtimeEarnings -
+                                      deductions
+                                    ).toFixed(2)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Summary */}
+                    <div className="bg-gray-50 p-4 rounded-lg space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Total Regular Earnings:</span>
+                        <span className="font-medium text-gray-900">
+                          ${totalEarnings.toFixed(2)}
                         </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button onClick={() => handleEdit(record)} className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-600 hover:text-primary">
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => handleDelete(record.id)} className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-600 hover:text-destructive">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {filteredRecords.length === 0 && (
-            <div className="px-6 py-12 text-center">
-              <p className="text-gray-600">No payroll records for this period</p>
-            </div>
-          )}
-        </div>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Total Overtime Earnings:</span>
+                        <span className="font-medium text-gray-900">
+                          ${totalOvertimeEarnings.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm border-t border-gray-200 pt-2">
+                        <span className="text-gray-600">Estimated Deductions (15%):</span>
+                        <span className="font-medium text-gray-900">
+                          ${estimatedDeductions.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-lg font-bold border-t border-gray-200 pt-2">
+                        <span className="text-gray-900">NET SALARY:</span>
+                        <span className="text-primary">
+                          ${netEarnings.toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
 
-        {/* Modal */}
-        {showModal && (
-          <PayrollModal
-            record={editingRecord}
-            employees={Array.from(employees.values())}
-            formData={formData}
-            setFormData={setFormData}
-            onSave={handleSave}
-            onClose={() => setShowModal(false)}
-          />
-        )}
+                    {/* Download Button */}
+                    <Button onClick={generatePDF} className="w-full">
+                      <Download className="w-4 h-4 mr-2" />
+                      Download PDF Payroll Sheet
+                    </Button>
+                  </>
+                ) : (
+                  <div className="text-center py-12">
+                    <p className="text-gray-600">
+                      No attendance records found for {selectedEmployee.fullName} in{" "}
+                      {selectedMonth}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
+                <Calendar className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                  Select an Employee
+                </h2>
+                <p className="text-gray-600">
+                  Choose an employee from the list to generate their payroll sheet
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </Layout>
-  );
-}
-
-function PayrollModal({
-  record,
-  employees,
-  formData,
-  setFormData,
-  onSave,
-  onClose,
-}: {
-  record: PayrollRecord | null;
-  employees: Employee[];
-  formData: Partial<PayrollRecord>;
-  setFormData: (data: Partial<PayrollRecord>) => void;
-  onSave: (e: React.FormEvent) => void;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">
-            {record ? "Edit Payroll" : "Add Payroll Record"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-600"
-          >
-            ✕
-          </button>
-        </div>
-
-        <form onSubmit={onSave} className="p-6 space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Employee</label>
-              <select
-                value={formData.employeeId || ""}
-                onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              >
-                <option value="">Select Employee</option>
-                {employees.map(emp => (
-                  <option key={emp.id} value={emp.id}>{emp.fullName}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Period Start</label>
-              <input
-                type="date"
-                value={formData.periodStart || ""}
-                onChange={(e) => setFormData({ ...formData, periodStart: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Period End</label>
-              <input
-                type="date"
-                value={formData.periodEnd || ""}
-                onChange={(e) => setFormData({ ...formData, periodEnd: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Base Salary</label>
-              <input
-                type="number"
-                value={formData.baseSalary || 0}
-                onChange={(e) => setFormData({ ...formData, baseSalary: parseFloat(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Overtime Hours</label>
-              <input
-                type="number"
-                value={formData.overtime || 0}
-                onChange={(e) => setFormData({ ...formData, overtime: parseFloat(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Overtime Amount</label>
-              <input
-                type="number"
-                value={formData.overtimeAmount || 0}
-                onChange={(e) => setFormData({ ...formData, overtimeAmount: parseFloat(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Bonuses</label>
-              <input
-                type="number"
-                value={formData.bonuses || 0}
-                onChange={(e) => setFormData({ ...formData, bonuses: parseFloat(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Deductions</label>
-              <input
-                type="number"
-                value={formData.deductions || 0}
-                onChange={(e) => setFormData({ ...formData, deductions: parseFloat(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-900 mb-2">Status</label>
-              <select
-                value={formData.status || "draft"}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="draft">Draft</option>
-                <option value="approved">Approved</option>
-                <option value="paid">Paid</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex gap-4 justify-end pt-4 border-t border-gray-200">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit">
-              {record ? "Update Payroll" : "Add Payroll"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
   );
 }
