@@ -105,6 +105,27 @@ export default function AttendancePage() {
     a.click();
   };
 
+  const handleDeleteAllAttendance = async () => {
+    if (!confirm("⚠️ WARNING: This will delete ALL attendance records from Firebase. This action cannot be undone. Continue?")) {
+      return;
+    }
+
+    if (!confirm("Are you absolutely sure? Click OK again to confirm deletion of all attendance records.")) {
+      return;
+    }
+
+    try {
+      for (const record of records) {
+        await attendanceService.delete(record.id);
+      }
+      setRecords([]);
+      alert("✓ All attendance records have been deleted successfully.");
+    } catch (error) {
+      console.error("Error deleting attendance records:", error);
+      alert("Error deleting attendance records. Please try again.");
+    }
+  };
+
   if (loading) {
     return (
       <Layout>
