@@ -217,7 +217,7 @@ export default function AttendancePage() {
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">
-                    Employee ID
+                    Employee
                   </th>
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">
                     Entry Time
