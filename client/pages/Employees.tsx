@@ -378,27 +378,29 @@ function EmployeeModal({
     return `EMP${String(nextNum).padStart(3, "0")}`;
   };
 
+  const defaultFormData = {
+    matricule: getNextMatricule(),
+    fullName: "",
+    firstName: "",
+    lastName: "",
+    dateOfBirth: "",
+    cinNumber: "",
+    cinExpirationDate: "",
+    address: "",
+    email: "",
+    phone: "",
+    department: "Engineering",
+    contractType: "CDI",
+    monthlySalary: 0,
+    dailySalary: 0,
+    startDate: "",
+    benefits: [],
+    deductions: [],
+    status: "active",
+  };
+
   const [formData, setFormData] = useState(
-    employee || {
-      matricule: getNextMatricule(),
-      fullName: "",
-      firstName: "",
-      lastName: "",
-      dateOfBirth: "",
-      cinNumber: "",
-      cinExpirationDate: "",
-      address: "",
-      email: "",
-      phone: "",
-      department: "Engineering",
-      contractType: "CDI",
-      monthlySalary: 0,
-      dailySalary: 0,
-      startDate: "",
-      benefits: [],
-      deductions: [],
-      status: "active",
-    }
+    employee ? { ...defaultFormData, ...employee } : defaultFormData
   );
   const [cinMatch, setCinMatch] = useState<Employee | null>(null);
 
