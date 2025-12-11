@@ -96,14 +96,48 @@ export default function AttendancePage() {
   const filteredRecords = records.filter((record) => record.date === selectedDate);
 
   const downloadTemplate = () => {
-    const csv =
-      "Employee ID,Date,Entry Time,Exit Time,Breaks (minutes)\nEMP001,2024-01-15,08:30,17:00,60\nEMP002,2024-01-15,09:00,17:30,60";
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "attendance_template.csv";
-    a.click();
+    const templateData = [
+      ["Employee ID", "Date", "Entry Time", "Exit Time", "Breaks (minutes)"],
+      ["EMP001", new Date("2024-01-15"), "08:30", "17:00", 60],
+      ["EMP002", new Date("2024-01-15"), "09:00", "17:30", 60],
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+
+    // Set column widths
+    worksheet["!cols"] = [
+      { wch: 15 }, // Employee ID
+      { wch: 15 }, // Date
+      { wch: 12 }, // Entry Time
+      { wch: 12 }, // Exit Time
+      { wch: 18 }, // Breaks
+    ];
+
+    // Format Date column as DATE
+    const dateCol = worksheet["B2"];
+    if (dateCol) {
+      dateCol.z = "yyyy-mm-dd";
+    }
+    const dateCol2 = worksheet["B3"];
+    if (dateCol2) {
+      dateCol2.z = "yyyy-mm-dd";
+    }
+
+    // Add header formatting
+    for (let i = 65; i <= 69; i++) {
+      const cellRef = String.fromCharCode(i) + "1";
+      if (worksheet[cellRef]) {
+        worksheet[cellRef].s = {
+          font: { bold: true, color: { rgb: "FFFFFF" } },
+          fill: { fgColor: { rgb: "3B82F6" } },
+          alignment: { horizontal: "center" },
+        };
+      }
+    }
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
+    XLSX.writeFile(workbook, "attendance_template.xlsx");
   };
 
   const handleDeleteAllAttendance = async () => {
