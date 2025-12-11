@@ -358,15 +358,19 @@ export default function AttendancePage() {
 
         {/* CSV Upload Help */}
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <h3 className="font-semibold text-blue-900 mb-3">CSV Format Guide</h3>
+          <h3 className="font-semibold text-blue-900 mb-3">Upload Format Guide</h3>
           <p className="text-sm text-blue-800 mb-4">
-            Your CSV file should have the following columns (no header required):
+            Your file should have the following columns with a header row:
           </p>
-          <code className="block bg-white p-4 rounded border border-blue-200 text-sm font-mono text-gray-900 overflow-x-auto">
+          <code className="block bg-white p-4 rounded border border-blue-200 text-sm font-mono text-gray-900 overflow-x-auto mb-4">
             {`Employee ID,Date,Entry Time,Exit Time,Breaks (minutes)
 EMP001,2024-01-15,08:30,17:00,60
 EMP002,2024-01-15,09:00,17:30,60`}
           </code>
+          <p className="text-sm text-blue-800">
+            <strong>Date Format:</strong> Use YYYY-MM-DD format (e.g., 2024-01-15).
+            Click "Download Template" to get a properly formatted Excel file with date formatting already applied.
+          </p>
         </div>
       </div>
     </Layout>
